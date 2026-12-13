@@ -1,0 +1,150 @@
+import { Heart, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import useMusic from '../hooks/useMusic.js'
+
+function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
+  const minutes = Math.floor(seconds / 60)
+  const remainder = Math.floor(seconds % 60).toString().padStart(2, '0')
+  return `${minutes}:${remainder}`
+}
+
+function MusicPlayer() {
+  const {
+    currentTrack,
+    loadingTrackId,
+    isPlaying,
+    setIsPlaying,
+    togglePlayback,
+    playNext,
+    likedSongs,
+    toggleLike,
+    playbackError,
+    setPlaybackError,
+  } = useMusic()
+  const audioRef = useRef(null)
+  const [progress, setProgress] = useState({ trackId: null, currentTime: 0, duration: 0 })
+  const [volume, setVolume] = useState(0.72)
+  const streamUrl = currentTrack?.streamUrl
+  const currentTime = progress.trackId === currentTrack?.id ? progress.currentTime : 0
+  const mediaDuration = progress.trackId === currentTrack?.id ? progress.duration : 0
+  const duration = mediaDuration || currentTrack?.duration || 0
+  const liked = currentTrack && likedSongs.some((track) => track.id === currentTrack.id)
+
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return
+
+    if (streamUrl) {
+      audio.src = streamUrl
+      audio.load()
+    } else {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+  }, [streamUrl])
+
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio || !streamUrl) return
+
+    if (!isPlaying) {
+      audio.pause()
+      return
+    }
+
+    audio.play().catch((error) => {
+      if (error.name === 'AbortError') return
+      setIsPlaying(false)
+      setPlaybackError('Could not start playback. Try another song or try again later.')
+    })
+  }, [isPlaying, streamUrl, setIsPlaying, setPlaybackError])
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = volume
+  }, [volume])
+
+  function updateProgress(audio) {
+    setProgress({
+      trackId: currentTrack?.id ?? null,
+      currentTime: audio.currentTime || 0,
+      duration: Number.isFinite(audio.duration) ? audio.duration : 0,
+    })
+  }
+
+  function seek(event) {
+    const nextTime = Number(event.target.value)
+    if (audioRef.current) audioRef.current.currentTime = nextTime
+    setProgress((previous) => ({ ...previous, trackId: currentTrack?.id, currentTime: nextTime }))
+  }
+
+  function handleAudioError(event) {
+    const audio = event.currentTarget
+    if (!streamUrl || audio.error?.code === 1) return
+    setIsPlaying(false)
+    setPlaybackError('This audio stream is unavailable right now. Try another song.')
+  }
+
+  function handleEnded() {
+    const nextTrack = playNext(1)
+    if (nextTrack?.id === currentTrack?.id && audioRef.current) {
+      audioRef.current.currentTime = 0
+      audioRef.current.play().catch(() => setPlaybackError('Could not restart this song.'))
+    }
+  }
+
+  function handlePrevious() {
+    if (currentTime > 3) {
+      if (audioRef.current) audioRef.current.currentTime = 0
+      return
+    }
+    const previousTrack = playNext(-1)
+    if (previousTrack?.id === currentTrack?.id && audioRef.current) {
+      audioRef.current.currentTime = 0
+      audioRef.current.play().catch(() => setPlaybackError('Could not restart this song.'))
+    }
+  }
+
+  return (
+    <footer className="music-player" aria-label="Music player">
+      <audio
+        ref={audioRef}
+        preload="none"
+        onTimeUpdate={(event) => updateProgress(event.currentTarget)}
+        onLoadedMetadata={(event) => updateProgress(event.currentTarget)}
+        onDurationChange={(event) => updateProgress(event.currentTarget)}
+        onPlay={() => setPlaybackError('')}
+        onEnded={handleEnded}
+        onError={handleAudioError}
+      />
+      <div className="player-track">
+        {currentTrack?.artwork || currentTrack?.imageUrl || currentTrack?.image
+          ? <img className="player-art" src={currentTrack.artwork ?? currentTrack.imageUrl ?? currentTrack.image} alt="" />
+          : <div className="player-art player-art-empty">♫</div>}
+        <div className="player-track-copy">
+          <strong>{currentTrack?.title ?? 'Search for a song'}</strong>
+          <span title={playbackError || undefined}>{playbackError || (loadingTrackId === currentTrack?.id ? 'Loading song details…' : currentTrack?.artist || 'Your music will play here')}</span>
+        </div>
+        <button className={`like-button player-like${liked ? ' liked' : ''}`} onClick={() => currentTrack && toggleLike(currentTrack)} aria-label={liked ? 'Remove like' : 'Like track'} disabled={!currentTrack}>
+          <Heart size={17} fill={liked ? 'currentColor' : 'none'} />
+        </button>
+      </div>
+      <div className="player-center">
+        <div className="player-controls">
+          <button className="player-control" type="button" aria-label="Previous track" disabled={!currentTrack} onClick={handlePrevious}><SkipBack size={18} fill="currentColor" /></button>
+          <button className="player-play" type="button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback} disabled={!streamUrl}>{isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
+          <button className="player-control" type="button" aria-label="Next track" disabled={!currentTrack} onClick={() => playNext(1)}><SkipForward size={18} fill="currentColor" /></button>
+        </div>
+        <div className="progress-row">
+          <span>{formatTime(currentTime)}</span>
+          <input type="range" min="0" max={duration || 0} step="0.1" value={Math.min(currentTime, duration || 0)} style={{ '--percent': `${duration ? (currentTime / duration) * 100 : 0}%` }} onChange={seek} aria-label="Track progress" disabled={!duration || !streamUrl} />
+          <span>{formatTime(duration)}</span>
+        </div>
+        <label className="player-volume"><Volume2 size={18} /><input type="range" min="0" max="1" step="0.01" value={volume} style={{ '--percent': `${volume * 100}%` }} onChange={(event) => setVolume(Number(event.target.value))} aria-label="Volume" /></label>
+      </div>
+    </footer>
+  )
+}
+
+export default MusicPlayer

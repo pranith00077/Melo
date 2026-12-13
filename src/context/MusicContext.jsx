@@ -3,17 +3,82 @@ import { getJioSaavnSongDetails } from '../services/jiosaavnApi.js'
 
 const MusicContext = createContext(null)
 
+const LIKED_SONGS_KEY = 'melo.liked-songs.v1'
+const RECENTLY_PLAYED_KEY = 'melo.recently-played.v1'
+const PLAYLISTS_KEY = 'melo.playlists.v1'
+
+function normalizeStoredTrack(track) {
+  if (!track?.id || track.provider !== 'jiosaavn') return null
+  const { id, provider, title, artist, album, artwork, imageUrl, duration } = track
+  return { id, provider, title, artist, album, artwork, imageUrl, duration, streamUrl: null, detailsLoaded: false }
+}
+
+function readSavedTracks(key) {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(key) || '[]')
+    if (!Array.isArray(saved)) return []
+    return saved.map(normalizeStoredTrack).filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
+function saveTracks(key, tracks) {
+  try {
+    const saved = tracks.map(normalizeStoredTrack).filter(Boolean)
+    window.localStorage.setItem(key, JSON.stringify(saved))
+  } catch {
+    // Storage may be unavailable in private or restricted WebView sessions.
+  }
+}
+
+function readPlaylists() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(PLAYLISTS_KEY) || '[]')
+    if (!Array.isArray(saved)) return []
+    return saved
+      .filter((playlist) => playlist?.id && typeof playlist.name === 'string')
+      .map((playlist) => ({
+        id: String(playlist.id),
+        name: playlist.name,
+        tracks: Array.isArray(playlist.tracks)
+          ? playlist.tracks.map(normalizeStoredTrack).filter(Boolean)
+          : [],
+      }))
+  } catch {
+    return []
+  }
+}
+
+function savePlaylists(playlists) {
+  try {
+    const saved = playlists.map(({ id, name, tracks }) => ({
+      id,
+      name,
+      tracks: tracks.map(normalizeStoredTrack).filter(Boolean),
+    }))
+    window.localStorage.setItem(PLAYLISTS_KEY, JSON.stringify(saved))
+  } catch {
+    // Storage may be unavailable in private or restricted WebView sessions.
+  }
+}
+
 export function MusicProvider({ children }) {
   const [currentTrack, setCurrentTrack] = useState(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [playbackError, setPlaybackError] = useState('')
-  const [likedSongs, setLikedSongs] = useState([])
-  const [recentlyPlayed, setRecentlyPlayed] = useState([])
+  const [likedSongs, setLikedSongs] = useState(() => readSavedTracks(LIKED_SONGS_KEY))
+  const [recentlyPlayed, setRecentlyPlayed] = useState(() => readSavedTracks(RECENTLY_PLAYED_KEY))
+  const [playlists, setPlaylists] = useState(readPlaylists)
   const [queue, setQueue] = useState([])
   const [loadingTrackId, setLoadingTrackId] = useState(null)
   const detailsRequestRef = useRef(null)
 
   useEffect(() => () => detailsRequestRef.current?.controller.abort(), [])
+
+  useEffect(() => saveTracks(LIKED_SONGS_KEY, likedSongs), [likedSongs])
+  useEffect(() => saveTracks(RECENTLY_PLAYED_KEY, recentlyPlayed), [recentlyPlayed])
+  useEffect(() => savePlaylists(playlists), [playlists])
 
   async function resolveAndPlay(track) {
     if (track.detailsLoaded) {
@@ -102,13 +167,48 @@ export function MusicProvider({ children }) {
       },
       likedSongs,
       recentlyPlayed,
-      toggleLike: (track) => setLikedSongs((songs) => (
-        songs.some((song) => song.id === track.id)
-          ? songs.filter((song) => song.id !== track.id)
-          : [...songs, track]
-      )),
+      playlists,
+      createPlaylist: (name, initialTrack = null) => {
+        const playlistName = name.trim()
+        if (!playlistName) return null
+        const playlist = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          name: playlistName,
+          tracks: initialTrack?.id ? [initialTrack] : [],
+        }
+        const nextPlaylists = [playlist, ...playlists]
+        setPlaylists(nextPlaylists)
+        savePlaylists(nextPlaylists)
+        return playlist
+      },
+      addToPlaylist: (playlistId, track) => {
+        if (!track?.id) return false
+        const playlist = playlists.find((item) => item.id === playlistId)
+        if (!playlist || playlist.tracks.some((item) => item.id === track.id)) return false
+        const nextPlaylists = playlists.map((item) => (
+          item.id === playlistId ? { ...item, tracks: [...item.tracks, track] } : item
+        ))
+        setPlaylists(nextPlaylists)
+        savePlaylists(nextPlaylists)
+        return true
+      },
+      removeFromPlaylist: (playlistId, trackId) => {
+        const nextPlaylists = playlists.map((item) => (
+          item.id === playlistId ? { ...item, tracks: item.tracks.filter((track) => track.id !== trackId) } : item
+        ))
+        setPlaylists(nextPlaylists)
+        savePlaylists(nextPlaylists)
+      },
+      toggleLike: (track) => {
+        if (!track?.id) return
+        const nextLikedSongs = likedSongs.some((song) => song.id === track.id)
+          ? likedSongs.filter((song) => song.id !== track.id)
+          : [...likedSongs, track]
+        setLikedSongs(nextLikedSongs)
+        saveTracks(LIKED_SONGS_KEY, nextLikedSongs)
+      },
     }),
-    [currentTrack, isPlaying, likedSongs, loadingTrackId, playbackError, queue, recentlyPlayed],
+    [currentTrack, isPlaying, likedSongs, loadingTrackId, playbackError, playlists, queue, recentlyPlayed],
   )
 
   return <MusicContext.Provider value={value}>{children}</MusicContext.Provider>

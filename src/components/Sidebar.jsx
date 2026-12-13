@@ -1,8 +1,10 @@
 import {
+  ArrowLeft,
   Heart,
   House,
   LibraryBig,
   ListMusic,
+  Menu,
   Music2,
   Search,
 } from 'lucide-react'
@@ -32,12 +34,30 @@ function Sidebar() {
   }, [])
 
   return (
-    <div className="brand-nav">
-      <Link className="brand" to="/" aria-label="Melo home">
+    <>
+      <div className="brand-nav">
+      <button
+        className="menu-toggle"
+        type="button"
+        aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+        aria-expanded={menuOpen}
+        aria-controls="main-navigation"
+        onClick={() => setMenuOpen((open) => !open)}
+      >
+        <Menu size={20} aria-hidden="true" />
+      </button>
+      <Link className="brand" to="/" aria-label="Melo home" onClick={() => setMenuOpen(false)}>
         <Music2 className="brand-mark" size={27} aria-hidden="true" />
         <span>Melo</span>
       </Link>
-      <nav className={`main-nav${menuOpen ? ' open' : ''}`} aria-label="Main navigation">
+      <nav id="main-navigation" className={`main-nav${menuOpen ? ' open' : ''}`} aria-label="Main navigation">
+        <div className="mobile-nav-head">
+          <span>Navigate Melo</span>
+          <button type="button" className="mobile-nav-back" aria-label="Back and close menu" onClick={() => setMenuOpen(false)}>
+            <ArrowLeft size={19} aria-hidden="true" />
+            <span>Back</span>
+          </button>
+        </div>
         <div className="nav-list">
             {primaryLinks.map(({ to, label, Icon, end }) => (
               <NavLink
@@ -68,16 +88,9 @@ function Sidebar() {
             ))}
         </div>
       </nav>
-      <button
-        className="menu-toggle"
-        type="button"
-        aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
-        aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((open) => !open)}
-      >
-        <span /><span />
-      </button>
-    </div>
+      </div>
+      {menuOpen && <button className="nav-backdrop" type="button" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
+    </>
   )
 }
 

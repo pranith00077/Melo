@@ -1,5 +1,6 @@
-import { Heart, Pause, Play, SkipBack, SkipForward, Volume2 } from 'lucide-react'
+import { Heart, ListPlus, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import AddToPlaylistDialog from './AddToPlaylistDialog.jsx'
 import useMusic from '../hooks/useMusic.js'
 
 function formatTime(seconds) {
@@ -19,12 +20,16 @@ function MusicPlayer() {
     playNext,
     likedSongs,
     toggleLike,
+    playlists,
+    createPlaylist,
+    addToPlaylist,
     playbackError,
     setPlaybackError,
   } = useMusic()
   const audioRef = useRef(null)
   const [progress, setProgress] = useState({ trackId: null, currentTime: 0, duration: 0 })
-  const [volume, setVolume] = useState(0.72)
+  const [playlistDialogOpen, setPlaylistDialogOpen] = useState(false)
+  const [playlistNotice, setPlaylistNotice] = useState('')
   const streamUrl = currentTrack?.streamUrl
   const currentTime = progress.trackId === currentTrack?.id ? progress.currentTime : 0
   const mediaDuration = progress.trackId === currentTrack?.id ? progress.duration : 0
@@ -60,10 +65,6 @@ function MusicPlayer() {
       setPlaybackError('Could not start playback. Try another song or try again later.')
     })
   }, [isPlaying, streamUrl, setIsPlaying, setPlaybackError])
-
-  useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume
-  }, [volume])
 
   function updateProgress(audio) {
     setProgress({
@@ -107,6 +108,7 @@ function MusicPlayer() {
   }
 
   return (
+    <>
     <footer className="music-player" aria-label="Music player">
       <audio
         ref={audioRef}
@@ -129,6 +131,9 @@ function MusicPlayer() {
         <button className={`like-button player-like${liked ? ' liked' : ''}`} onClick={() => currentTrack && toggleLike(currentTrack)} aria-label={liked ? 'Remove like' : 'Like track'} disabled={!currentTrack}>
           <Heart size={17} fill={liked ? 'currentColor' : 'none'} />
         </button>
+        <button className="like-button player-add" type="button" title="Add to playlist" onClick={() => { setPlaylistNotice(''); setPlaylistDialogOpen(true) }} aria-label="Add song to playlist" disabled={!currentTrack}>
+          <ListPlus size={19} />
+        </button>
       </div>
       <div className="player-center">
         <div className="player-controls">
@@ -141,9 +146,20 @@ function MusicPlayer() {
           <input type="range" min="0" max={duration || 0} step="0.1" value={Math.min(currentTime, duration || 0)} style={{ '--percent': `${duration ? (currentTime / duration) * 100 : 0}%` }} onChange={seek} aria-label="Track progress" disabled={!duration || !streamUrl} />
           <span>{formatTime(duration)}</span>
         </div>
-        <label className="player-volume"><Volume2 size={18} /><input type="range" min="0" max="1" step="0.01" value={volume} style={{ '--percent': `${volume * 100}%` }} onChange={(event) => setVolume(Number(event.target.value))} aria-label="Volume" /></label>
       </div>
     </footer>
+    {playlistNotice && <div className="player-notice" role="status">{playlistNotice}</div>}
+    {playlistDialogOpen && currentTrack && (
+      <AddToPlaylistDialog
+        track={currentTrack}
+        playlists={playlists}
+        onAdd={addToPlaylist}
+        onCreate={createPlaylist}
+        onNotice={setPlaylistNotice}
+        onClose={() => setPlaylistDialogOpen(false)}
+      />
+    )}
+    </>
   )
 }
 

@@ -35,7 +35,7 @@ function TrackCard({ track, tracks, compact = false, mode = 'random', playlistId
         <span className="cover-play"><Play size={18} fill="currentColor" /></span>
       </button>
       <div className="track-card-info">
-        <div className="track-card-copy"><h3>{track.title}</h3><p>{details.join(' · ')}</p></div>
+        <div className="track-card-copy"><h3><button className="track-title-button" type="button" onClick={handleSelect} disabled={unavailable}>{track.title}</button></h3><p>{details.join(' · ')}</p></div>
         <button className={`like-button${liked ? ' liked' : ''}`} onClick={() => toggleLike(track)} aria-label={liked ? 'Remove from liked songs' : 'Add to liked songs'}>
           <Heart size={17} fill={liked ? 'currentColor' : 'none'} />
         </button>

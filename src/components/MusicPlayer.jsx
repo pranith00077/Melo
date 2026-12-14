@@ -2,6 +2,7 @@ import { ChevronDown, Heart, ListPlus, Pause, Play, Repeat, SkipBack, SkipForwar
 import { useEffect, useRef, useState } from 'react'
 import AddToPlaylistDialog from './AddToPlaylistDialog.jsx'
 import useMusic from '../hooks/useMusic.js'
+import { getMedianMediaBridge, prepareMedianPlaylist } from '../services/medianMedia.js'
 
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
@@ -27,6 +28,9 @@ function MusicPlayer() {
     setPlaybackError,
     repeatMode,
     cycleRepeat,
+    playbackMode,
+    playbackQueue,
+    syncNativePlayback,
   } = useMusic()
   const audioRef = useRef(null)
   const [progress, setProgress] = useState({ trackId: null, currentTime: 0, duration: 0 })
@@ -35,11 +39,27 @@ function MusicPlayer() {
   const [expanded, setExpanded] = useState(false)
   const touchStart = useRef(null)
   const mediaActionsRef = useRef({})
+  const nativeQueueRef = useRef([])
+  const nativeRequestRef = useRef(null)
+  const nativePositionRef = useRef(0)
+  const medianBridge = getMedianMediaBridge()
+  const medianNativePlayerAvailable = Boolean(medianBridge && typeof medianBridge.playTrack === 'function' && typeof medianBridge.streamPlaylist === 'function')
   const streamUrl = currentTrack?.streamUrl
   const currentTime = progress.trackId === currentTrack?.id ? progress.currentTime : 0
   const mediaDuration = progress.trackId === currentTrack?.id ? progress.duration : 0
   const duration = mediaDuration || currentTrack?.duration || 0
   const liked = currentTrack && likedSongs.some((track) => track.id === currentTrack.id)
+  const isAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
+  const isMedianApp = typeof window !== 'undefined' && Boolean(window.median)
+  const androidControlsUnavailable = isAndroid && (isMedianApp ? !medianNativePlayerAvailable : !window.isSecureContext || !navigator.mediaSession)
+  const mediaControlsHint = isMedianApp
+    ? 'Enable Median Native Media Player in App Studio and rebuild this APK.'
+    : 'For notification controls, open Melo in Chrome over HTTPS.'
+
+  function syncMediaSessionState(playing) {
+    if (!navigator.mediaSession || !currentTrack) return
+    try { navigator.mediaSession.playbackState = playing ? 'playing' : 'paused' } catch { /* Browser session may be inactive */ }
+  }
 
   useEffect(() => {
     mediaActionsRef.current = {
@@ -57,7 +77,7 @@ function MusicPlayer() {
   }, [playNext, setIsPlaying])
 
   useEffect(() => {
-    if (!('mediaSession' in navigator)) return undefined
+    if (!navigator.mediaSession || medianNativePlayerAvailable) return undefined
     const mediaSession = navigator.mediaSession
     const supportedActions = ['play', 'pause', 'nexttrack', 'previoustrack', 'seekto']
     supportedActions.forEach((action) => {
@@ -70,10 +90,10 @@ function MusicPlayer() {
     return () => supportedActions.forEach((action) => {
       try { mediaSession.setActionHandler(action, null) } catch { /* Unsupported action */ }
     })
-  }, [])
+  }, [medianNativePlayerAvailable])
 
   useEffect(() => {
-    if (!('mediaSession' in navigator)) return
+    if (!navigator.mediaSession || medianNativePlayerAvailable) return
     const mediaSession = navigator.mediaSession
     if (!currentTrack) {
       mediaSession.metadata = null
@@ -81,19 +101,23 @@ function MusicPlayer() {
       return
     }
     const artwork = currentTrack.artwork || currentTrack.imageUrl || currentTrack.image
-    if ('MediaMetadata' in window) {
-      mediaSession.metadata = new MediaMetadata({
-        title: currentTrack.title || 'Melo',
-        artist: currentTrack.artist || 'Unknown artist',
-        album: currentTrack.album || 'Melo',
-        artwork: artwork ? [{ src: artwork, sizes: '512x512', type: 'image/jpeg' }] : [],
-      })
+    try {
+      if (typeof MediaMetadata === 'function') {
+        mediaSession.metadata = new MediaMetadata({
+          title: currentTrack.title || 'Melo',
+          artist: currentTrack.artist || 'Unknown artist',
+          album: currentTrack.album || 'Melo',
+          artwork: artwork ? [{ src: artwork, sizes: '512x512' }] : [],
+        })
+      }
+      mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
+    } catch {
+      // Metadata is optional; preserve playback even when a browser rejects it.
     }
-    mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
-  }, [currentTrack, isPlaying])
+  }, [currentTrack, isPlaying, medianNativePlayerAvailable])
 
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !duration) return
+    if (!navigator.mediaSession || medianNativePlayerAvailable || !duration) return
     try {
       navigator.mediaSession.setPositionState({
         duration,
@@ -103,11 +127,73 @@ function MusicPlayer() {
     } catch {
       // Position state is optional and can be unsupported by a browser.
     }
-  }, [currentTime, duration, currentTrack])
+  }, [currentTime, duration, currentTrack, medianNativePlayerAvailable])
+
+  useEffect(() => {
+    if (!medianNativePlayerAvailable) return undefined
+    const previousGetStatus = window.getPlayerStatus
+    const previousUpdateStatus = window.updatePlayerStatus
+    window.getPlayerStatus = () => ({
+      currentTime: Math.round((audioRef.current?.currentTime || nativePositionRef.current) * 1000),
+      isPaused: !isPlaying,
+      album: currentTrack?.album || '',
+      artist: currentTrack?.artist || '',
+      title: currentTrack?.title || '',
+      artwork: currentTrack?.artwork || currentTrack?.imageUrl || '',
+      url: currentTrack?.streamUrl || '',
+    })
+    window.updatePlayerStatus = (playerStatus) => {
+      const status = playerStatus?.data || playerStatus?.status || playerStatus
+      const position = Number(status?.currentTime)
+      if (Number.isFinite(position)) {
+        nativePositionRef.current = position / 1000
+        setProgress((previous) => ({
+          ...previous,
+          trackId: currentTrack?.id ?? null,
+          currentTime: nativePositionRef.current,
+        }))
+      }
+      syncNativePlayback(status, nativeQueueRef.current)
+    }
+    return () => {
+      if (window.getPlayerStatus) window.getPlayerStatus = previousGetStatus
+      if (window.updatePlayerStatus) window.updatePlayerStatus = previousUpdateStatus
+    }
+  }, [medianNativePlayerAvailable, currentTrack, isPlaying, syncNativePlayback])
+
+  useEffect(() => {
+    if (!medianNativePlayerAvailable || !isPlaying || !currentTrack || typeof medianBridge.getPlayerStatus !== 'function') return undefined
+    let active = true
+    const pollStatus = async () => {
+      try {
+        const response = await medianBridge.getPlayerStatus()
+        if (!active) return
+        const status = response?.data || response?.status || response
+        const position = Number(status?.currentTime)
+        if (Number.isFinite(position)) {
+          nativePositionRef.current = position / 1000
+          setProgress((previous) => ({ ...previous, trackId: currentTrack.id, currentTime: nativePositionRef.current }))
+        }
+        syncNativePlayback(status, nativeQueueRef.current)
+      } catch {
+        // Status polling is optional; native playback can continue without it.
+      }
+    }
+    pollStatus()
+    const timer = window.setInterval(pollStatus, 2000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [medianNativePlayerAvailable, medianBridge, isPlaying, currentTrack, syncNativePlayback])
 
   useEffect(() => {
     const audio = audioRef.current
     if (!audio) return
+
+    if (medianNativePlayerAvailable) {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+      return
+    }
 
     if (streamUrl) {
       audio.src = streamUrl
@@ -117,11 +203,52 @@ function MusicPlayer() {
       audio.removeAttribute('src')
       audio.load()
     }
-  }, [streamUrl])
+  }, [streamUrl, medianNativePlayerAvailable])
 
   useEffect(() => {
     const audio = audioRef.current
-    if (!audio || !streamUrl) return
+    if (!audio) return
+
+    if (medianNativePlayerAvailable) {
+      audio.pause()
+      audio.removeAttribute('src')
+      if (!isPlaying) {
+        try { medianBridge.pause?.() } catch { /* Native player may not be active yet */ }
+        return
+      }
+      if (!streamUrl || !currentTrack) return
+      const controller = new AbortController()
+      const requestToken = Symbol(currentTrack.id)
+      nativeRequestRef.current = requestToken
+      prepareMedianPlaylist(playbackQueue, currentTrack, playbackMode, { signal: controller.signal })
+        .then(async (nativePlaylist) => {
+          if (nativeRequestRef.current !== requestToken || !nativePlaylist) return
+          nativeQueueRef.current = nativePlaylist.tracks
+          let response
+          if (nativePlaylist.nativeTracks.length > 1) {
+            response = await medianBridge.streamPlaylist({
+              currentTrackNumber: nativePlaylist.currentTrackNumber,
+              tracks: nativePlaylist.nativeTracks,
+            })
+          } else {
+            response = await medianBridge.playTrack(nativePlaylist.nativeTracks[0])
+          }
+          if (response?.success === false) throw new Error(response.error || 'Median native playback failed.')
+          nativePositionRef.current = 0
+        })
+        .catch((error) => {
+          if (error.name !== 'AbortError' && nativeRequestRef.current === requestToken) {
+            setIsPlaying(false)
+            setPlaybackError('Median could not start native playback. Check that its Native Media Player plugin is enabled.')
+          }
+        })
+      return () => {
+        controller.abort()
+        if (nativeRequestRef.current === requestToken) nativeRequestRef.current = null
+      }
+    }
+
+    if (!streamUrl) return
 
     if (!isPlaying) {
       audio.pause()
@@ -133,7 +260,7 @@ function MusicPlayer() {
       setIsPlaying(false)
       setPlaybackError('Could not start playback. Try another song or try again later.')
     })
-  }, [isPlaying, streamUrl, setIsPlaying, setPlaybackError])
+  }, [isPlaying, streamUrl, currentTrack, playbackQueue, playbackMode, medianNativePlayerAvailable, medianBridge, setIsPlaying, setPlaybackError])
 
   function updateProgress(audio) {
     setProgress({
@@ -193,11 +320,12 @@ function MusicPlayer() {
         onTimeUpdate={(event) => updateProgress(event.currentTarget)}
         onLoadedMetadata={(event) => updateProgress(event.currentTarget)}
         onDurationChange={(event) => updateProgress(event.currentTarget)}
-        onPlay={() => { setPlaybackError(''); setIsPlaying(true) }}
-        onPause={() => { if (audioRef.current?.src) setIsPlaying(false) }}
+        onPlay={() => { setPlaybackError(''); setIsPlaying(true); syncMediaSessionState(true) }}
+        onPause={() => { if (audioRef.current?.src) { setIsPlaying(false); syncMediaSessionState(false) } }}
         onEnded={handleEnded}
         onError={handleAudioError}
       />
+      <span className="player-progress-line" aria-hidden="true"><span style={{ width: `${duration ? Math.min(100, (currentTime / duration) * 100) : 0}%` }} /></span>
       <div className="player-track">
         <button className="player-expand-trigger" type="button" aria-label="Expand player" onClick={() => setExpanded(true)} onTouchStart={(event) => { touchStart.current = event.touches[0].clientY }} onTouchEnd={(event) => { if (touchStart.current !== null && touchStart.current - event.changedTouches[0].clientY > 30) setExpanded(true); touchStart.current = null }} />
         {currentTrack?.artwork || currentTrack?.imageUrl || currentTrack?.image
@@ -205,7 +333,7 @@ function MusicPlayer() {
           : <div className="player-art player-art-empty">♫</div>}
         <div className="player-track-copy">
           <strong>{currentTrack?.title ?? 'Search for a song'}</strong>
-          <span title={playbackError || undefined}>{playbackError || (loadingTrackId === currentTrack?.id ? 'Loading song details…' : currentTrack?.artist || 'Your music will play here')}</span>
+          <span title={playbackError || undefined}>{playbackError || (androidControlsUnavailable ? mediaControlsHint : loadingTrackId === currentTrack?.id ? 'Loading song details…' : currentTrack?.artist || 'Your music will play here')}</span>
         </div>
         <button className={`like-button player-like${liked ? ' liked' : ''}`} onClick={() => currentTrack && toggleLike(currentTrack)} aria-label={liked ? 'Remove like' : 'Like track'} disabled={!currentTrack}>
           <Heart size={17} fill={liked ? 'currentColor' : 'none'} />

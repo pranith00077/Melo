@@ -188,7 +188,20 @@ export function MusicProvider({ children }) {
         return nextTrack
       },
       playbackMode,
+      playbackQueue: queue,
       repeatMode,
+      syncNativePlayback: (status, nativeTracks = []) => {
+        if (nativeTracks.length) setQueue(nativeTracks)
+        const matchedTrack = nativeTracks.find((track) => (
+          (status?.url && track.streamUrl === status.url)
+          || (status?.title && track.title === status.title && (!status.artist || track.artist === status.artist))
+        ))
+        if (matchedTrack) {
+          setCurrentTrack(matchedTrack)
+          setRecentlyPlayed((recent) => [matchedTrack, ...recent.filter((track) => track.id !== matchedTrack.id)].slice(0, 12))
+        }
+        if (typeof status?.isPaused === 'boolean') setIsPlaying(!status.isPaused)
+      },
       cycleRepeat: () => setRepeatMode((mode) => mode === 'off' ? 'all' : mode === 'all' ? 'one' : 'off'),
       likedSongs,
       recentlyPlayed,

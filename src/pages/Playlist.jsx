@@ -1,4 +1,4 @@
-﻿import { Check, ChevronRight, ListMusic, MoreVertical, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
+﻿import { ChevronRight, ListMusic, MoreVertical, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import TrackSection from '../components/TrackSection.jsx'
 import useMusic from '../hooks/useMusic.js'
@@ -42,7 +42,7 @@ function Playlist() {
 
   function handleRename(event) {
     event.preventDefault()
-    if (!selectedPlaylist || !renamePlaylist(selectedPlaylist.id, editingName)) return
+    if (!editingPlaylistId || !renamePlaylist(editingPlaylistId, editingName)) return
     setEditingName('')
     setEditingPlaylistId('')
   }
@@ -110,18 +110,13 @@ function Playlist() {
               </div>
             </div>
             <div className="playlist-hero">
+              {(selectedPlaylist.tracks[0]?.artwork || selectedPlaylist.tracks[0]?.imageUrl) && <img className="playlist-hero-backdrop" src={selectedPlaylist.tracks[0].artwork || selectedPlaylist.tracks[0].imageUrl} alt="" aria-hidden="true" />}
               <div className="playlist-hero-cover">{selectedPlaylist.tracks[0]?.artwork || selectedPlaylist.tracks[0]?.imageUrl
                 ? <img src={selectedPlaylist.tracks[0].artwork || selectedPlaylist.tracks[0].imageUrl} alt={`${selectedPlaylist.name} cover`} />
                 : <ListMusic size={52} />}</div>
               <div className="playlist-detail-copy">
                 <span className="eyebrow">MELO PLAYLIST</span>
-                {editingPlaylistId === selectedPlaylist.id ? (
-                  <form className="playlist-rename-form" onSubmit={handleRename}>
-                    <input aria-label="Playlist name" value={editingName} onChange={(event) => setEditingName(event.target.value)} maxLength={48} autoFocus required />
-                    <button type="submit" aria-label="Save playlist name" disabled={!editingName.trim()}><Check size={18} /></button>
-                    <button type="button" aria-label="Cancel rename" onClick={() => { setEditingName(''); setEditingPlaylistId('') }}><X size={18} /></button>
-                  </form>
-                ) : <h2>{selectedPlaylist.name}</h2>}
+                <h2>{selectedPlaylist.name}</h2>
                 <p>{selectedPlaylist.tracks.length} {selectedPlaylist.tracks.length === 1 ? 'song' : 'songs'}</p>
               </div>
               <button className="playlist-play-button" type="button" aria-label={`Play ${selectedPlaylist.name}`} disabled={!selectedPlaylist.tracks.length} onClick={() => playTrack(selectedPlaylist.tracks[0], selectedPlaylist.tracks, 'playlist')}><Play size={19} fill="currentColor" /></button>
@@ -137,7 +132,20 @@ function Playlist() {
           <div className="playlist-confirm-actions"><button type="button" className="playlist-cancel-delete" onClick={() => setDeleteTarget(null)}>Keep playlist</button><button type="button" className="playlist-confirm-delete" onClick={confirmDelete}>Delete playlist</button></div>
         </section>
       </div>}
+      {editingPlaylistId && <div className="playlist-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setEditingPlaylistId(''); setEditingName('') } }}>
+        <form className="playlist-confirm-dialog playlist-rename-dialog" role="dialog" aria-modal="true" aria-labelledby="rename-playlist-title" onSubmit={handleRename}>
+          <span className="playlist-confirm-icon playlist-rename-icon"><Pencil size={20} /></span>
+          <h2 id="rename-playlist-title">Rename playlist</h2>
+          <p>Choose a name that fits this collection.</p>
+          <label className="playlist-rename-field"><span>Playlist name</span><input autoFocus value={editingName} onChange={(event) => setEditingName(event.target.value)} maxLength={48} required /></label>
+          <div className="playlist-confirm-actions">
+            <button type="button" className="playlist-cancel-delete" onClick={() => { setEditingPlaylistId(''); setEditingName('') }}>Cancel</button>
+            <button type="submit" className="playlist-save-rename" disabled={!editingName.trim()}>Save changes</button>
+          </div>
+        </form>
+      </div>}
     </section>
   )
 }
 export default Playlist
+

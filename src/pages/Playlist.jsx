@@ -1,5 +1,5 @@
 ﻿import { Check, ChevronRight, ListMusic, MoreVertical, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import TrackSection from '../components/TrackSection.jsx'
 import useMusic from '../hooks/useMusic.js'
 
@@ -11,8 +11,25 @@ function Playlist() {
   const [editingName, setEditingName] = useState('')
   const [editingPlaylistId, setEditingPlaylistId] = useState('')
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  const overflowMenuRef = useRef(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const selectedPlaylist = playlists.find((playlist) => playlist.id === selectedPlaylistId) || playlists[0]
+
+  useEffect(() => {
+    if (!moreMenuOpen) return undefined
+    function dismissOnOutsidePointer(event) {
+      if (!overflowMenuRef.current?.contains(event.target)) setMoreMenuOpen(false)
+    }
+    function dismissOnEscape(event) {
+      if (event.key === 'Escape') setMoreMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', dismissOnOutsidePointer)
+    window.addEventListener('keydown', dismissOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', dismissOnOutsidePointer)
+      window.removeEventListener('keydown', dismissOnEscape)
+    }
+  }, [moreMenuOpen])
 
   function handleCreate(event) {
     event.preventDefault()
@@ -84,7 +101,7 @@ function Playlist() {
           </nav>
           {selectedPlaylist && <div className="playlist-detail">
             <div className="playlist-detail-menu-row">
-              <div className="playlist-overflow-wrap">
+              <div className="playlist-overflow-wrap" ref={overflowMenuRef}>
                 <button className="playlist-overflow-button" type="button" aria-label="Playlist options" aria-haspopup="menu" aria-expanded={moreMenuOpen} onClick={() => setMoreMenuOpen((open) => !open)}><MoreVertical size={22} /></button>
                 {moreMenuOpen && <div className="playlist-overflow-menu" role="menu">
                   <button type="button" role="menuitem" onClick={() => { setEditingName(selectedPlaylist.name); setEditingPlaylistId(selectedPlaylist.id); setMoreMenuOpen(false) }}><Pencil size={17} /><span>Rename playlist</span></button>
@@ -109,7 +126,7 @@ function Playlist() {
               </div>
               <button className="playlist-play-button" type="button" aria-label={`Play ${selectedPlaylist.name}`} disabled={!selectedPlaylist.tracks.length} onClick={() => playTrack(selectedPlaylist.tracks[0], selectedPlaylist.tracks, 'playlist')}><Play size={19} fill="currentColor" /></button>
             </div>
-            <TrackSection title="Songs" tracks={selectedPlaylist.tracks} mode="playlist" compact emptyMessage="Add songs to this playlist from the player menu while listening." />
+            <TrackSection title="Songs" tracks={selectedPlaylist.tracks} mode="playlist" playlistId={selectedPlaylist.id} compact emptyMessage="Add songs to this playlist from the player menu while listening." />
           </div>}
         </div>
       )}

@@ -506,6 +506,8 @@
 .playlist-detail .track-card-compact .track-card-info { padding:0; }
 .playlist-detail .track-card-compact .track-card-copy h3 { font-family:Figtree,sans-serif; font-size:14px; font-weight:600; }
 .playlist-detail .track-card-compact .track-card-copy p { font-size:12px; }
+.track-remove-button { color:#dbdfed88; }
+.track-remove-button:hover { background:#ff68641a; color:#ffaaa5; }
 @media (max-width:750px) {
   .playlist-detail-menu-row { min-height:45px; }
   .playlist-hero { gap:11px; padding:4px 12px 22px; }

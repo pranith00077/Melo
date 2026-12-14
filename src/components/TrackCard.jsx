@@ -1,4 +1,4 @@
-import { Heart, Play } from 'lucide-react'
+import { Heart, Play, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import useMusic from '../hooks/useMusic.js'
 
@@ -8,8 +8,8 @@ function formatDuration(seconds) {
   return `${Math.floor(duration / 60)}:${Math.floor(duration % 60).toString().padStart(2, '0')}`
 }
 
-function TrackCard({ track, tracks, compact = false, mode = 'random' }) {
-  const { playTrack, likedSongs, toggleLike } = useMusic()
+function TrackCard({ track, tracks, compact = false, mode = 'random', playlistId }) {
+  const { playTrack, likedSongs, toggleLike, removeFromPlaylist } = useMusic()
   const navigate = useNavigate()
   const liked = likedSongs.some((song) => song.id === track.id)
   const jioSaavnTrack = track.provider === 'jiosaavn'
@@ -39,6 +39,7 @@ function TrackCard({ track, tracks, compact = false, mode = 'random' }) {
         <button className={`like-button${liked ? ' liked' : ''}`} onClick={() => toggleLike(track)} aria-label={liked ? 'Remove from liked songs' : 'Add to liked songs'}>
           <Heart size={17} fill={liked ? 'currentColor' : 'none'} />
         </button>
+        {playlistId && <button className="like-button track-remove-button" type="button" onClick={() => removeFromPlaylist(playlistId, track.id)} aria-label={`Remove ${track.title} from this playlist`} title="Remove from playlist"><Trash2 size={16} /></button>}
       </div>
     </article>
   )

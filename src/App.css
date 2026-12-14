@@ -183,6 +183,9 @@
 .expanded-controls { display: flex; align-items: center; gap: 34px; margin: 24px 0; }
 .expanded-controls .player-control { width: 48px; height: 48px; }
 .expanded-controls .player-play { width: 64px; height: 64px; }
+.expanded-playlist-button { display:inline-flex; min-height:44px; align-items:center; justify-content:center; gap:9px; margin:0 0 14px; padding:0 18px; border:1px solid #dbdfed55; border-radius:24px; background:#ffffff0b; color:var(--snow); font-size:14px; cursor:pointer; }
+.expanded-playlist-button.added { border-color:#a7e6bd66; color:#a7e6bd; }
+.expanded-playlist-button:active { transform:scale(.97); }
 .expanded-player .repeat-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 30px; background: #ffffff0b; color: var(--mist); cursor: pointer; }
 .expanded-player .repeat-toggle.active { color: var(--rose); }
 .music-player audio { display: none; }

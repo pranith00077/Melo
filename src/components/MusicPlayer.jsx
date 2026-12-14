@@ -316,6 +316,15 @@ function MusicPlayer() {
     }
   }
 
+  function handlePlaylistButton() {
+    setPlaylistNotice('')
+    if (addedToPlaylist) {
+      setRemovePlaylistConfirmOpen(true)
+      return
+    }
+    setPlaylistDialogOpen(true)
+  }
+
   return (
     <>
     {expanded && <div className="expanded-player" onTouchStart={(event) => { touchStart.current = event.touches[0].clientY }} onTouchEnd={(event) => { if (touchStart.current !== null && event.changedTouches[0].clientY - touchStart.current > 70) setExpanded(false); touchStart.current = null }}>
@@ -324,6 +333,10 @@ function MusicPlayer() {
       <div className="expanded-copy"><strong>{currentTrack?.title || 'Choose a song'}</strong><span>{currentTrack?.artist}</span></div>
       <div className="expanded-progress">{formatTime(currentTime)}<input type="range" min="0" max={duration || 0} step="0.1" value={Math.min(currentTime, duration || 0)} style={{ '--percent': `${duration ? currentTime / duration * 100 : 0}%` }} onChange={seek} aria-label="Track progress" disabled={!duration} />{formatTime(duration)}</div>
       <div className="expanded-controls"><button className="player-control" aria-label="Previous track" onClick={handlePrevious}><SkipBack /></button><button className="player-play" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause /> : <Play />}</button><button className="player-control" aria-label="Next track" onClick={() => playNext(1)}><SkipForward /></button></div>
+      <button className={`expanded-playlist-button${addedToPlaylist ? ' added' : ''}`} type="button" onClick={handlePlaylistButton} aria-label={addedToPlaylist ? 'Remove song from playlists' : 'Add song to playlist'}>
+        {addedToPlaylist ? <Check size={19} /> : <ListPlus size={19} />}
+        <span>{addedToPlaylist ? 'In playlist' : 'Add to playlist'}</span>
+      </button>
       <button className={`repeat-toggle${repeatMode !== 'off' ? ' active' : ''}`} type="button" onClick={cycleRepeat} aria-label={`Repeat ${repeatMode}`}><Repeat /> {repeatMode === 'one' ? '1' : ''} <span>{repeatMode === 'off' ? 'Repeat off' : repeatMode === 'all' ? 'Repeat all' : 'Repeat one'}</span></button>
     </div>}
     {currentTrack && <footer className="music-player" aria-label="Music player">
@@ -351,14 +364,7 @@ function MusicPlayer() {
         <button className={`like-button player-like${liked ? ' liked' : ''}`} onClick={() => currentTrack && toggleLike(currentTrack)} aria-label={liked ? 'Remove like' : 'Like track'} disabled={!currentTrack}>
           <Heart size={17} fill={liked ? 'currentColor' : 'none'} />
         </button>
-        <button className={`like-button player-add${addedToPlaylist ? ' added' : ''}`} type="button" title={addedToPlaylist ? 'Remove from playlist' : 'Add to playlist'} onClick={() => {
-          setPlaylistNotice('')
-          if (addedToPlaylist) {
-            setRemovePlaylistConfirmOpen(true)
-            return
-          }
-          setPlaylistDialogOpen(true)
-        }} aria-label={addedToPlaylist ? 'Remove song from playlists' : 'Add song to playlist'} disabled={!currentTrack}>
+        <button className={`like-button player-add${addedToPlaylist ? ' added' : ''}`} type="button" title={addedToPlaylist ? 'Remove from playlist' : 'Add to playlist'} onClick={handlePlaylistButton} aria-label={addedToPlaylist ? 'Remove song from playlists' : 'Add song to playlist'} disabled={!currentTrack}>
           {addedToPlaylist ? <Check size={19} /> : <ListPlus size={19} />}
         </button>
       </div>

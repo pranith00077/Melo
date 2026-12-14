@@ -206,6 +206,23 @@ export function MusicProvider({ children }) {
         savePlaylists(nextPlaylists)
         return playlist
       },
+      renamePlaylist: (playlistId, name) => {
+        const playlistName = name.trim()
+        if (!playlistName || !playlists.some((playlist) => playlist.id === playlistId)) return false
+        const nextPlaylists = playlists.map((playlist) => (
+          playlist.id === playlistId ? { ...playlist, name: playlistName } : playlist
+        ))
+        setPlaylists(nextPlaylists)
+        savePlaylists(nextPlaylists)
+        return true
+      },
+      deletePlaylist: (playlistId) => {
+        const nextPlaylists = playlists.filter((playlist) => playlist.id !== playlistId)
+        if (nextPlaylists.length === playlists.length) return false
+        setPlaylists(nextPlaylists)
+        savePlaylists(nextPlaylists)
+        return true
+      },
       addToPlaylist: (playlistId, track) => {
         if (!track?.id) return false
         const playlist = playlists.find((item) => item.id === playlistId)

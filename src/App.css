@@ -448,3 +448,69 @@
   .playlist-detail-heading p { font-size:11px; }
   .playlist-play-button { width:44px; height:44px; }
 }
+
+.playlist-detail-actions { display:flex; flex:none; gap:5px; }
+.playlist-action-button { display:grid; width:42px; height:42px; flex:none; place-items:center; border:1px solid #dbdfed2a; border-radius:50%; background:#ffffff08; color:var(--mist); cursor:pointer; transition:background .18s,color .18s,transform .18s; }
+.playlist-action-button:hover { background:#ffffff14; color:var(--snow); }
+.playlist-delete-action:hover { border-color:#ff8b8b70; background:#ff64641a; color:#ffaaa5; }
+.playlist-rename-form { display:flex; min-width:0; align-items:center; gap:5px; margin-top:4px; }
+.playlist-rename-form input { width:100%; min-width:0; min-height:42px; padding:0 10px; border:1px solid #ffc9ad70; border-radius:10px; background:#0b1021a8; color:var(--snow); font:600 16px Figtree,sans-serif; }
+.playlist-rename-form button { display:grid; width:40px; height:40px; flex:none; place-items:center; border-radius:50%; background:#ffffff0c; color:var(--mist); cursor:pointer; }
+.playlist-rename-form button[type="submit"] { background:var(--rose); color:var(--shadow); }
+.playlist-rename-form button:disabled { opacity:.4; cursor:not-allowed; }
+.playlist-confirm-backdrop { position:fixed; z-index:90; inset:0; display:grid; place-items:center; padding:20px; background:#050914b8; backdrop-filter:blur(8px); animation:playlist-form-in .16s ease both; }
+.playlist-confirm-dialog { width:min(100%,430px); padding:25px; border:1px solid #ffffff25; border-radius:22px; background:#20283c; box-shadow:0 24px 80px #0009; }
+.playlist-confirm-icon { display:grid; width:48px; height:48px; place-items:center; border-radius:15px; background:#ff68681a; color:#ffaaa5; }
+.playlist-confirm-dialog h2 { margin:18px 0 7px; font:650 23px/1.2 Figtree,sans-serif; }
+.playlist-confirm-dialog p { margin:0; color:#dbdfedc2; font-size:14px; }
+.playlist-confirm-dialog p strong { color:var(--snow); }
+.playlist-confirm-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:24px; }
+.playlist-confirm-actions button { min-height:44px; padding:0 16px; border-radius:24px; font-size:13px; font-weight:600; cursor:pointer; }
+.playlist-cancel-delete { border:1px solid #ffffff2c; background:transparent; color:var(--snow); }
+.playlist-confirm-delete { background:#f27e7e; color:#1f1016; }
+@media (max-width:750px) {
+  button, a { -webkit-tap-highlight-color:transparent; }
+  button:not(:disabled), a { transition-property:transform,filter,background-color,border-color,color; transition-duration:.16s; }
+  button:not(:disabled):active, a:active { filter:brightness(1.12); transform:scale(.97); }
+  .playlist-action-button { width:40px; height:40px; }
+  .playlist-detail-heading { gap:8px; }
+  .playlist-detail-actions { gap:3px; }
+  .playlist-confirm-dialog { padding:22px 18px; border-radius:22px 22px 18px 18px; }
+  .playlist-confirm-actions button { flex:1; padding:0 10px; }
+}
+
+/* Focused playlist detail with a compact overflow menu */
+.playlist-detail { position:relative; min-width:0; }
+.playlist-detail-menu-row { position:relative; z-index:5; display:flex; justify-content:flex-end; min-height:48px; }
+.playlist-overflow-wrap { position:relative; }
+.playlist-overflow-button { display:grid; width:44px; height:44px; place-items:center; border:1px solid #ffffff20; border-radius:50%; background:#ffffff08; color:var(--snow); cursor:pointer; }
+.playlist-overflow-button:hover,.playlist-overflow-button[aria-expanded="true"] { border-color:#ffc9ad70; background:#ffc9ad15; color:var(--rose); }
+.playlist-overflow-menu { position:absolute; top:49px; right:0; z-index:8; display:grid; width:210px; padding:6px; border:1px solid #ffffff26; border-radius:15px; background:#20283c; box-shadow:0 14px 42px #0008; animation:playlist-form-in .14s ease both; }
+.playlist-overflow-menu button { display:flex; min-height:46px; align-items:center; gap:11px; padding:0 12px; border-radius:10px; background:transparent; color:var(--snow); text-align:left; font-size:13px; cursor:pointer; }
+.playlist-overflow-menu button:hover { background:#ffffff0d; }
+.playlist-overflow-menu button:first-child svg { color:var(--mist); }
+.playlist-overflow-menu .playlist-overflow-delete { color:#ffaaa5; }
+.playlist-hero { display:grid; justify-items:center; gap:12px; padding:10px 16px 27px; text-align:center; }
+.playlist-hero-cover { display:grid; width:clamp(170px,25vw,250px); aspect-ratio:1; place-items:center; overflow:hidden; border:1px solid #ffffff22; border-radius:22px; background:linear-gradient(145deg,#394867,#20283c 65%,#583e49); color:var(--rose); box-shadow:0 18px 42px #05091470; }
+.playlist-hero-cover img { width:100%; height:100%; object-fit:cover; }
+.playlist-detail-copy { display:grid; justify-items:center; min-width:0; width:min(100%,600px); gap:5px; }
+.playlist-detail-copy .eyebrow { font-size:10px; }
+.playlist-detail-copy h2 { max-width:100%; margin:2px 0; overflow-wrap:anywhere; color:var(--snow); font:600 clamp(26px,4vw,38px)/1.12 Figtree,sans-serif; letter-spacing:-.04em; }
+.playlist-detail-copy p { margin:0; color:#dbdfedb8; font-size:13px; }
+.playlist-hero .playlist-play-button { margin-top:2px; }
+.playlist-rename-form { display:flex; width:min(100%,430px); align-items:center; gap:6px; }
+.playlist-rename-form input { min-height:46px; text-align:center; }
+.playlist-detail .track-grid.compact-grid { grid-template-columns:minmax(0,1fr); gap:9px; }
+.playlist-detail .track-card-compact { min-height:84px; padding:8px 10px; border-color:#ffffff18; border-radius:14px; background:#ffffff06; }
+.playlist-detail .track-card-compact .cover-button { width:66px; flex-basis:66px; overflow:hidden; border-radius:10px; }
+.playlist-detail .track-card-compact .track-card-info { padding:0; }
+.playlist-detail .track-card-compact .track-card-copy h3 { font-family:Figtree,sans-serif; font-size:14px; font-weight:600; }
+.playlist-detail .track-card-compact .track-card-copy p { font-size:12px; }
+@media (max-width:750px) {
+  .playlist-detail-menu-row { min-height:45px; }
+  .playlist-hero { gap:11px; padding:4px 12px 22px; }
+  .playlist-hero-cover { width:min(62vw,230px); border-radius:20px; }
+  .playlist-detail-copy h2 { font-size:26px; }
+  .playlist-detail .track-card-compact { min-height:76px; padding:7px; }
+  .playlist-detail .track-card-compact .cover-button { width:60px; flex-basis:60px; }
+}

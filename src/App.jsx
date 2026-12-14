@@ -6,6 +6,8 @@ import Library from './pages/Library.jsx'
 import LikedSongs from './pages/LikedSongs.jsx'
 import Playlist from './pages/Playlist.jsx'
 import Search from './pages/Search.jsx'
+import ArtistDetails from './pages/ArtistDetails.jsx'
+import AlbumDetails from './pages/AlbumDetails.jsx'
 import './App.css'
 
 function App() {
@@ -19,6 +21,8 @@ function App() {
             <Route path="library" element={<Library />} />
             <Route path="liked" element={<LikedSongs />} />
             <Route path="playlist" element={<Playlist />} />
+            <Route path="artist/:artistId" element={<ArtistDetails />} />
+            <Route path="album/:albumId" element={<AlbumDetails />} />
           </Route>
         </Routes>
       </MusicProvider>

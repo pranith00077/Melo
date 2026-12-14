@@ -1,58 +1,37 @@
-import { Search as SearchIcon, Sparkles } from 'lucide-react'
+﻿import { Search as SearchIcon, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import TrackSection from '../components/TrackSection.jsx'
-import { searchJioSaavnSongs } from '../services/jiosaavnApi.js'
+import { searchArtists, searchJioSaavnSongs } from '../services/jiosaavnApi.js'
 
 function Search() {
   const [params] = useSearchParams()
-  const queryParam = params.get('q') ?? ''
-  const query = queryParam.trim()
-  const [searchState, setSearchState] = useState({ query: '', results: [], error: null })
-  const [searchRevision, setSearchRevision] = useState(0)
-  const loading = Boolean(query && searchState.query !== query)
-  const results = searchState.query === query ? searchState.results : []
-  const error = searchState.query === query ? searchState.error : null
-
+  const query = (params.get('q') ?? '').trim()
+  const [state, setState] = useState({ query: '', songs: [], artists: [], error: null })
+  const [revision, setRevision] = useState(0)
+  const loading = Boolean(query && state.query !== query)
   useEffect(() => {
     if (!query) return undefined
-
     const controller = new AbortController()
-    const timeoutId = window.setTimeout(() => {
-      searchJioSaavnSongs(query, { signal: controller.signal, page: 0, limit: 10 })
-        .then((songs) => setSearchState({ query, results: songs, error: null }))
-        .catch((searchError) => {
-          if (searchError.name !== 'AbortError') {
-            setSearchState({ query, results: [], error: searchError })
-          }
-        })
-    }, 250)
-
-    return () => {
-      window.clearTimeout(timeoutId)
-      controller.abort()
-    }
-  }, [query, searchRevision])
-
-  return (
-    <section className="content-page search-page">
-      <div className="page-intro">
-        <span className="eyebrow"><Sparkles size={14} /> FIND YOUR NEXT FAVORITE</span>
-        <h2 className="page-heading">What sounds good?</h2>
-        <p className="page-description">Search by song title, artist, or keyword.</p>
-      </div>
-
-      {loading && <div className="search-message" role="status">Finding your music...</div>}
-      {error && <div className="search-message search-error" role="alert"><p>{error.message}</p><button className="search-retry" type="button" onClick={() => setSearchRevision((revision) => revision + 1)}>Try again</button></div>}
-      {!loading && !error && query && results.length === 0 && (
-        <div className="empty-state"><SearchIcon size={22} /><p>No songs found for “{query}”.</p><span>Try another title, artist, or keyword.</span></div>
-      )}
-      {!loading && !error && results.length > 0 && (
-        <TrackSection title={`Results for “${query}”`} subtitle={`${results.length} songs`} tracks={results} />
-      )}
-      {!query && <div className="empty-state"><SearchIcon size={22} /><p>Search to discover music.</p><span>Use the search field above, then select a song to start playback.</span></div>}
-    </section>
-  )
+    const timer = window.setTimeout(() => Promise.all([
+      searchJioSaavnSongs(query, { signal: controller.signal, page: 0, limit: 10 }),
+      searchArtists(query, { signal: controller.signal }).catch(() => []),
+    ]).then(([songs, artists]) => setState({ query, songs, artists, error: null })).catch((error) => {
+      if (error.name !== 'AbortError') setState({ query, songs: [], artists: [], error })
+    }), 250)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [query, revision])
+  const songs = state.query === query ? state.songs : []
+  const artists = state.query === query ? state.artists : []
+  const error = state.query === query ? state.error : null
+  return <section className="content-page search-page">
+    <div className="page-intro"><span className="eyebrow"><Sparkles size={14} /> FIND YOUR NEXT FAVORITE</span><h2 className="page-heading">What sounds good?</h2><p className="page-description">Search by song title, artist, or keyword.</p></div>
+    {loading && <div className="search-message" role="status">Finding your music...</div>}
+    {error && <div className="search-message search-error" role="alert"><p>{error.message}</p><button className="search-retry" type="button" onClick={() => setRevision((value) => value + 1)}>Try again</button></div>}
+    {!loading && !error && query && songs.length === 0 && artists.length === 0 && <div className="empty-state"><SearchIcon size={22} /><p>No results found for “{query}”.</p><span>Try another title, artist, or keyword.</span></div>}
+    {!loading && !error && artists.length > 0 && <section className="artist-results"><div className="section-heading"><div><h2>Artists</h2><p>Matching artists</p></div></div><div className="artist-grid">{artists.map((artist) => <Link className="artist-result" to={`/artist/${encodeURIComponent(artist.id)}`} key={artist.id}>{artist.image ? <img src={artist.image} alt="" /> : <span className="artist-placeholder">♫</span>}<strong>{artist.name}</strong></Link>)}</div></section>}
+    {!loading && !error && songs.length > 0 && <TrackSection title={`Songs for “${query}”`} subtitle={`${songs.length} songs`} tracks={songs} />}
+    {!query && <div className="empty-state"><SearchIcon size={22} /><p>Search to discover music.</p><span>Use the search field above, then select a song to start playback.</span></div>}
+  </section>
 }
-
 export default Search

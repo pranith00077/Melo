@@ -93,6 +93,36 @@ function normalizeSongDetails(song) {
   }
 }
 
+export async function searchArtists(query, { signal } = {}) {
+  const payload = await requestJson(`/api/search/artists?query=${encodeURIComponent(query)}&page=0&limit=10`, { signal })
+  return (payload?.data?.results || []).filter((artist) => artist?.id).map((artist) => ({
+    id: String(artist.id), name: artist.name || artist.title || 'Unknown artist',
+    image: chooseImage(artist.image),
+  }))
+}
+
+export async function getArtistDetails(id, { signal } = {}) {
+  const payload = await requestJson(`/api/artists/${encodeURIComponent(id)}`, { signal })
+  const artist = payload?.data
+  if (!artist || typeof artist !== 'object') throw new Error('Artist details are unavailable.')
+  const rawAlbums = artist.topAlbums?.albums || artist.albums?.data || artist.albums || []
+  const rawSongs = artist.topSongs?.songs || artist.songs?.data || artist.songs || []
+  const normalizeAlbum = (album) => ({ id: String(album.id), name: album.name || album.title || 'Untitled album', image: chooseImage(album.image), year: album.year, songCount: album.songCount || album.song_count })
+  return {
+    id: String(artist.id || id), name: artist.name || artist.title || 'Unknown artist', image: chooseImage(artist.image),
+    albums: Array.isArray(rawAlbums) ? rawAlbums.filter((item) => item?.id).map(normalizeAlbum) : [],
+    songs: Array.isArray(rawSongs) ? rawSongs.map(normalizeSearchResult).filter(Boolean) : [],
+  }
+}
+
+export async function getAlbumDetails(id, { signal } = {}) {
+  const payload = await requestJson(`/api/albums?id=${encodeURIComponent(id)}`, { signal })
+  const album = payload?.data?.album || payload?.data
+  if (!album || typeof album !== 'object') throw new Error('Album details are unavailable.')
+  const songs = album.songs || album.tracks || []
+  return { id: String(album.id || id), name: album.name || album.title || 'Album', artist: album.primaryArtists || album.artist || '', image: chooseImage(album.image), songs: Array.isArray(songs) ? songs.map(normalizeSearchResult).filter(Boolean) : [] }
+}
+
 export async function searchJioSaavnSongs(query, { signal, page = 0, limit = 10 } = {}) {
   const searchTerm = typeof query === 'string' ? query.trim() : ''
   if (!searchTerm) return []

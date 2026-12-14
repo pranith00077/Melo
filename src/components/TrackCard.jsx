@@ -8,7 +8,7 @@ function formatDuration(seconds) {
   return `${Math.floor(duration / 60)}:${Math.floor(duration % 60).toString().padStart(2, '0')}`
 }
 
-function TrackCard({ track, tracks, compact = false }) {
+function TrackCard({ track, tracks, compact = false, mode = 'random' }) {
   const { playTrack, likedSongs, toggleLike } = useMusic()
   const navigate = useNavigate()
   const liked = likedSongs.some((song) => song.id === track.id)
@@ -20,7 +20,7 @@ function TrackCard({ track, tracks, compact = false }) {
 
   function handleSelect() {
     if (jioSaavnTrack) {
-      if (!unavailable) playTrack(track, tracks)
+      if (!unavailable) playTrack(track, tracks, mode)
       return
     }
     navigate(`/search?q=${encodeURIComponent(`${track.title} ${track.artist ?? ''}`.trim())}`)

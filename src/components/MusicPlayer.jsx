@@ -1,4 +1,4 @@
-import { Heart, ListPlus, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
+import { ChevronDown, Heart, ListPlus, Pause, Play, Repeat, SkipBack, SkipForward } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import AddToPlaylistDialog from './AddToPlaylistDialog.jsx'
 import useMusic from '../hooks/useMusic.js'
@@ -25,16 +25,30 @@ function MusicPlayer() {
     addToPlaylist,
     playbackError,
     setPlaybackError,
+    repeatMode,
+    cycleRepeat,
   } = useMusic()
   const audioRef = useRef(null)
   const [progress, setProgress] = useState({ trackId: null, currentTime: 0, duration: 0 })
   const [playlistDialogOpen, setPlaylistDialogOpen] = useState(false)
   const [playlistNotice, setPlaylistNotice] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const touchStart = useRef(null)
   const streamUrl = currentTrack?.streamUrl
   const currentTime = progress.trackId === currentTrack?.id ? progress.currentTime : 0
   const mediaDuration = progress.trackId === currentTrack?.id ? progress.duration : 0
   const duration = mediaDuration || currentTrack?.duration || 0
   const liked = currentTrack && likedSongs.some((track) => track.id === currentTrack.id)
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator) || !currentTrack) return
+    const artwork = currentTrack.artwork || currentTrack.imageUrl
+    navigator.mediaSession.metadata = new MediaMetadata({ title: currentTrack.title || 'Melo', artist: currentTrack.artist || '', album: currentTrack.album || '', artwork: artwork ? [{ src: artwork, sizes: '512x512', type: 'image/jpeg' }] : [] })
+    navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
+    const actions = { play: () => setIsPlaying(true), pause: () => setIsPlaying(false), nexttrack: () => playNext(1), previoustrack: () => { if (audioRef.current && audioRef.current.currentTime > 3) audioRef.current.currentTime = 0; else playNext(-1) } }
+    Object.entries(actions).forEach(([action, handler]) => { try { navigator.mediaSession.setActionHandler(action, handler) } catch { /* Unsupported action */ } })
+    return () => Object.keys(actions).forEach((action) => { try { navigator.mediaSession.setActionHandler(action, null) } catch { /* Unsupported action */ } })
+  }, [currentTrack, isPlaying, playNext, setIsPlaying])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -88,7 +102,7 @@ function MusicPlayer() {
   }
 
   function handleEnded() {
-    const nextTrack = playNext(1)
+    const nextTrack = playNext(1, true)
     if (nextTrack?.id === currentTrack?.id && audioRef.current) {
       audioRef.current.currentTime = 0
       audioRef.current.play().catch(() => setPlaybackError('Could not restart this song.'))
@@ -109,6 +123,14 @@ function MusicPlayer() {
 
   return (
     <>
+    {expanded && <div className="expanded-player" onTouchStart={(event) => { touchStart.current = event.touches[0].clientY }} onTouchEnd={(event) => { if (touchStart.current !== null && event.changedTouches[0].clientY - touchStart.current > 70) setExpanded(false); touchStart.current = null }}>
+      <button className="expanded-close" type="button" aria-label="Minimize player" onClick={() => setExpanded(false)}><ChevronDown /></button>
+      {currentTrack?.artwork || currentTrack?.imageUrl ? <img className="expanded-art" src={currentTrack.artwork || currentTrack.imageUrl} alt="" /> : <div className="expanded-art player-art-empty">♫</div>}
+      <div className="expanded-copy"><strong>{currentTrack?.title || 'Choose a song'}</strong><span>{currentTrack?.artist}</span></div>
+      <div className="expanded-progress">{formatTime(currentTime)}<input type="range" min="0" max={duration || 0} step="0.1" value={Math.min(currentTime, duration || 0)} style={{ '--percent': `${duration ? currentTime / duration * 100 : 0}%` }} onChange={seek} aria-label="Track progress" disabled={!duration} />{formatTime(duration)}</div>
+      <div className="expanded-controls"><button className="player-control" aria-label="Previous track" onClick={handlePrevious}><SkipBack /></button><button className="player-play" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause /> : <Play />}</button><button className="player-control" aria-label="Next track" onClick={() => playNext(1)}><SkipForward /></button></div>
+      <button className={`repeat-toggle${repeatMode !== 'off' ? ' active' : ''}`} type="button" onClick={cycleRepeat} aria-label={`Repeat ${repeatMode}`}><Repeat /> {repeatMode === 'one' ? '1' : ''} <span>{repeatMode === 'off' ? 'Repeat off' : repeatMode === 'all' ? 'Repeat all' : 'Repeat one'}</span></button>
+    </div>}
     <footer className="music-player" aria-label="Music player">
       <audio
         ref={audioRef}
@@ -121,6 +143,7 @@ function MusicPlayer() {
         onError={handleAudioError}
       />
       <div className="player-track">
+        <button className="player-expand-trigger" type="button" aria-label="Expand player" onClick={() => setExpanded(true)} onTouchStart={(event) => { touchStart.current = event.touches[0].clientY }} onTouchEnd={(event) => { if (touchStart.current !== null && touchStart.current - event.changedTouches[0].clientY > 30) setExpanded(true); touchStart.current = null }} />
         {currentTrack?.artwork || currentTrack?.imageUrl || currentTrack?.image
           ? <img className="player-art" src={currentTrack.artwork ?? currentTrack.imageUrl ?? currentTrack.image} alt="" />
           : <div className="player-art player-art-empty">♫</div>}
@@ -137,6 +160,7 @@ function MusicPlayer() {
       </div>
       <div className="player-center">
         <div className="player-controls">
+          <button className={`player-control repeat-toggle${repeatMode !== 'off' ? ' active' : ''}`} type="button" aria-label={`Repeat ${repeatMode}`} title={`Repeat ${repeatMode}`} onClick={cycleRepeat}><Repeat size={16} />{repeatMode === 'one' && <small>1</small>}</button>
           <button className="player-control" type="button" aria-label="Previous track" disabled={!currentTrack} onClick={handlePrevious}><SkipBack size={18} fill="currentColor" /></button>
           <button className="player-play" type="button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback} disabled={!streamUrl}>{isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
           <button className="player-control" type="button" aria-label="Next track" disabled={!currentTrack} onClick={() => playNext(1)}><SkipForward size={18} fill="currentColor" /></button>

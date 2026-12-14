@@ -72,7 +72,7 @@ function Playlist() {
               </div>
               <TrackSection
                 title="Songs"
-                tracks={selectedPlaylist.tracks}
+                tracks={selectedPlaylist.tracks} mode="playlist"
                 emptyMessage="Choose a song, then use Add to playlist in the player to put it here."
               />
             </div>

@@ -1,4 +1,5 @@
-import { Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
+import { Heart, House, LibraryBig, Search } from 'lucide-react'
 import MusicPlayer from '../components/MusicPlayer.jsx'
 import Sidebar from '../components/Sidebar.jsx'
 import Topbar from '../components/Topbar.jsx'
@@ -21,6 +22,9 @@ function MainLayout() {
         </footer>
       </main>
       <MusicPlayer />
+      <nav className="bottom-nav" aria-label="Primary navigation">
+        {[[ '/', 'Home', House, true ], ['/search', 'Search', Search], ['/library', 'Library', LibraryBig], ['/liked', 'Liked Songs', Heart]].map(([to, label, Icon, end]) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `bottom-nav-link${isActive ? ' active' : ''}`}><Icon size={20} /><span>{label}</span></NavLink>)}
+      </nav>
     </div>
   )
 }

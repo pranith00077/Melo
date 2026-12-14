@@ -71,6 +71,9 @@ export function MusicProvider({ children }) {
   const [recentlyPlayed, setRecentlyPlayed] = useState(() => readSavedTracks(RECENTLY_PLAYED_KEY))
   const [playlists, setPlaylists] = useState(readPlaylists)
   const [queue, setQueue] = useState([])
+  const [playbackMode, setPlaybackMode] = useState('random')
+  const [repeatMode, setRepeatMode] = useState('off')
+  const recentIdsRef = useRef([])
   const [loadingTrackId, setLoadingTrackId] = useState(null)
   const detailsRequestRef = useRef(null)
 
@@ -140,11 +143,12 @@ export function MusicProvider({ children }) {
       loadingTrackId,
       setIsPlaying,
       setPlaybackError,
-      playTrack: (track, tracks = []) => {
+      playTrack: (track, tracks = [], mode = 'random') => {
         if (!track?.id || track.provider !== 'jiosaavn') return null
         const playableQueue = tracks.filter((item) => item.provider === 'jiosaavn')
         setCurrentTrack(track)
         setQueue(playableQueue.length ? playableQueue : [track])
+        setPlaybackMode(mode)
         setIsPlaying(false)
         setPlaybackError('')
         return resolveAndPlay(track)
@@ -154,9 +158,27 @@ export function MusicProvider({ children }) {
       togglePlayback: () => {
         if (currentTrack?.streamUrl) setIsPlaying((playing) => !playing)
       },
-      playNext: (direction = 1) => {
+      playNext: (direction = 1, automatic = false) => {
         if (!queue.length || !currentTrack?.id) return null
+        if (automatic && repeatMode === 'one') {
+          setIsPlaying(true)
+          return currentTrack
+        }
+        if (playbackMode === 'random') {
+          const candidates = queue.filter((track) => track.id !== currentTrack.id && !recentIdsRef.current.includes(track.id))
+          const fallback = queue.filter((track) => track.id !== currentTrack.id)
+          const pool = candidates.length ? candidates : fallback
+          if (!pool.length) { setIsPlaying(true); return currentTrack }
+          const nextTrack = pool[Math.floor(Math.random() * pool.length)]
+          recentIdsRef.current = [currentTrack.id, ...recentIdsRef.current].slice(0, 5)
+          setCurrentTrack(nextTrack)
+          setIsPlaying(false)
+          setPlaybackError('')
+          resolveAndPlay(nextTrack)
+          return nextTrack
+        }
         const currentIndex = queue.findIndex((track) => track.id === currentTrack?.id)
+        if (automatic && repeatMode === 'off' && currentIndex === queue.length - 1) { setIsPlaying(false); return null }
         const nextIndex = (currentIndex + direction + queue.length) % queue.length
         const nextTrack = queue[nextIndex]
         setCurrentTrack(nextTrack)
@@ -165,6 +187,9 @@ export function MusicProvider({ children }) {
         resolveAndPlay(nextTrack)
         return nextTrack
       },
+      playbackMode,
+      repeatMode,
+      cycleRepeat: () => setRepeatMode((mode) => mode === 'off' ? 'all' : mode === 'all' ? 'one' : 'off'),
       likedSongs,
       recentlyPlayed,
       playlists,
@@ -208,7 +233,7 @@ export function MusicProvider({ children }) {
         saveTracks(LIKED_SONGS_KEY, nextLikedSongs)
       },
     }),
-    [currentTrack, isPlaying, likedSongs, loadingTrackId, playbackError, playlists, queue, recentlyPlayed],
+    [currentTrack, isPlaying, likedSongs, loadingTrackId, playbackError, playlists, queue, recentlyPlayed, playbackMode, repeatMode],
   )
 
   return <MusicContext.Provider value={value}>{children}</MusicContext.Provider>

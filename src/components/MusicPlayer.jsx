@@ -186,7 +186,7 @@ function MusicPlayer() {
       <div className="expanded-controls"><button className="player-control" aria-label="Previous track" onClick={handlePrevious}><SkipBack /></button><button className="player-play" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause /> : <Play />}</button><button className="player-control" aria-label="Next track" onClick={() => playNext(1)}><SkipForward /></button></div>
       <button className={`repeat-toggle${repeatMode !== 'off' ? ' active' : ''}`} type="button" onClick={cycleRepeat} aria-label={`Repeat ${repeatMode}`}><Repeat /> {repeatMode === 'one' ? '1' : ''} <span>{repeatMode === 'off' ? 'Repeat off' : repeatMode === 'all' ? 'Repeat all' : 'Repeat one'}</span></button>
     </div>}
-    <footer className="music-player" aria-label="Music player">
+    {currentTrack && <footer className="music-player" aria-label="Music player">
       <audio
         ref={audioRef}
         preload="none"
@@ -227,7 +227,7 @@ function MusicPlayer() {
           <span>{formatTime(duration)}</span>
         </div>
       </div>
-    </footer>
+    </footer>}
     {playlistNotice && <div className="player-notice" role="status">{playlistNotice}</div>}
     {playlistDialogOpen && currentTrack && (
       <AddToPlaylistDialog

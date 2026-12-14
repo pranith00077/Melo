@@ -31,6 +31,7 @@ function MusicPlayer() {
     cycleRepeat,
     playbackMode,
     playbackQueue,
+    playbackRequestId,
     syncNativePlayback,
   } = useMusic()
   const audioRef = useRef(null)
@@ -43,6 +44,8 @@ function MusicPlayer() {
   const mediaActionsRef = useRef({})
   const nativeQueueRef = useRef([])
   const nativeRequestRef = useRef(null)
+  const nativeStartedRequestRef = useRef(null)
+  const nativeWasPausedRef = useRef(false)
   const nativePositionRef = useRef(0)
   const medianBridge = getMedianMediaBridge()
   const medianNativePlayerAvailable = Boolean(medianBridge && typeof medianBridge.playTrack === 'function' && typeof medianBridge.streamPlaylist === 'function')
@@ -226,9 +229,11 @@ function MusicPlayer() {
       audio.pause()
       audio.removeAttribute('src')
       if (!isPlaying) {
+        nativeWasPausedRef.current = true
         try { medianBridge.pause?.() } catch { /* Native player may not be active yet */ }
         return
       }
+      if (nativeStartedRequestRef.current === playbackRequestId && !nativeWasPausedRef.current) return
       if (!streamUrl || !currentTrack) return
       const controller = new AbortController()
       const requestToken = Symbol(currentTrack.id)
@@ -248,6 +253,8 @@ function MusicPlayer() {
           }
           if (response?.success === false) throw new Error(response.error || 'Median native playback failed.')
           nativePositionRef.current = 0
+          nativeStartedRequestRef.current = playbackRequestId
+          nativeWasPausedRef.current = false
         })
         .catch((error) => {
           if (error.name !== 'AbortError' && nativeRequestRef.current === requestToken) {
@@ -273,7 +280,7 @@ function MusicPlayer() {
       setIsPlaying(false)
       setPlaybackError('Could not start playback. Try another song or try again later.')
     })
-  }, [isPlaying, streamUrl, currentTrack, playbackQueue, playbackMode, medianNativePlayerAvailable, medianBridge, setIsPlaying, setPlaybackError])
+  }, [isPlaying, streamUrl, currentTrack, playbackQueue, playbackMode, playbackRequestId, medianNativePlayerAvailable, medianBridge, setIsPlaying, setPlaybackError])
 
   function updateProgress(audio) {
     setProgress({

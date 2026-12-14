@@ -1,7 +1,5 @@
 ﻿import { getJioSaavnSongDetails } from './jiosaavnApi.js'
 
-const NATIVE_QUEUE_LIMIT = 20
-
 export function getMedianMediaBridge() {
   if (typeof window === 'undefined') return null
   return window.median?.backgroundMedia || null
@@ -14,11 +12,7 @@ export async function prepareMedianPlaylist(queue, currentTrack, playbackMode, {
   const ordered = playbackMode === 'random'
     ? [currentTrack, ...tracks.filter((track) => track.id !== currentTrack.id).sort(() => Math.random() - 0.5)]
     : tracks
-  const selectedIndex = playbackMode === 'random' ? 0 : Math.max(0, currentIndex)
-  const start = playbackMode === 'random'
-    ? 0
-    : Math.max(0, Math.min(selectedIndex - 5, ordered.length - NATIVE_QUEUE_LIMIT))
-  const selected = ordered.slice(start, start + NATIVE_QUEUE_LIMIT)
+  const selected = ordered
   const nativeTracks = new Array(selected.length)
   let cursor = 0
   async function resolveWorker() {

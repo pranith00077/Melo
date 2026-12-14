@@ -73,6 +73,7 @@ export function MusicProvider({ children }) {
   const [queue, setQueue] = useState([])
   const [playbackMode, setPlaybackMode] = useState('random')
   const [repeatMode, setRepeatMode] = useState('off')
+  const [playbackRequestId, setPlaybackRequestId] = useState(0)
   const recentIdsRef = useRef([])
   const [loadingTrackId, setLoadingTrackId] = useState(null)
   const detailsRequestRef = useRef(null)
@@ -149,6 +150,7 @@ export function MusicProvider({ children }) {
         setCurrentTrack(track)
         setQueue(playableQueue.length ? playableQueue : [track])
         setPlaybackMode(mode)
+        setPlaybackRequestId((requestId) => requestId + 1)
         setIsPlaying(false)
         setPlaybackError('')
         return resolveAndPlay(track)
@@ -170,6 +172,7 @@ export function MusicProvider({ children }) {
           const pool = candidates.length ? candidates : fallback
           if (!pool.length) { setIsPlaying(true); return currentTrack }
           const nextTrack = pool[Math.floor(Math.random() * pool.length)]
+          setPlaybackRequestId((requestId) => requestId + 1)
           recentIdsRef.current = [currentTrack.id, ...recentIdsRef.current].slice(0, 5)
           setCurrentTrack(nextTrack)
           setIsPlaying(false)
@@ -181,6 +184,7 @@ export function MusicProvider({ children }) {
         if (automatic && repeatMode === 'off' && currentIndex === queue.length - 1) { setIsPlaying(false); return null }
         const nextIndex = (currentIndex + direction + queue.length) % queue.length
         const nextTrack = queue[nextIndex]
+        setPlaybackRequestId((requestId) => requestId + 1)
         setCurrentTrack(nextTrack)
         setIsPlaying(false)
         setPlaybackError('')
@@ -189,9 +193,14 @@ export function MusicProvider({ children }) {
       },
       playbackMode,
       playbackQueue: queue,
+      playbackRequestId,
       repeatMode,
       syncNativePlayback: (status, nativeTracks = []) => {
-        if (nativeTracks.length) setQueue(nativeTracks)
+        if (nativeTracks.length) setQueue((previous) => (
+          previous.length === nativeTracks.length && previous.every((track, index) => track.id === nativeTracks[index]?.id)
+            ? previous
+            : nativeTracks
+        ))
         const matchedTrack = nativeTracks.find((track) => (
           (status?.url && track.streamUrl === status.url)
           || (status?.title && track.title === status.title && (!status.artist || track.artist === status.artist))
@@ -271,7 +280,7 @@ export function MusicProvider({ children }) {
         saveTracks(LIKED_SONGS_KEY, nextLikedSongs)
       },
     }),
-    [currentTrack, isPlaying, likedSongs, loadingTrackId, playbackError, playlists, queue, recentlyPlayed, playbackMode, repeatMode],
+    [currentTrack, isPlaying, likedSongs, loadingTrackId, playbackError, playlists, queue, recentlyPlayed, playbackMode, repeatMode, playbackRequestId],
   )
 
   return <MusicContext.Provider value={value}>{children}</MusicContext.Provider>

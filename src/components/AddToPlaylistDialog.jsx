@@ -1,4 +1,4 @@
-import { ListMusic, Plus, X } from 'lucide-react'
+import { Check, ListMusic, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 function AddToPlaylistDialog({ track, playlists, onAdd, onCreate, onClose, onNotice }) {
@@ -21,9 +21,9 @@ function AddToPlaylistDialog({ track, playlists, onAdd, onCreate, onClose, onNot
   }
 
   function addToExisting(playlist) {
-    const added = onAdd(playlist.id, track)
-    onNotice(added ? `Added to ${playlist.name}.` : `Already in ${playlist.name}.`)
-    onClose()
+    const alreadyAdded = playlist.tracks.some((item) => item.id === track.id)
+    if (alreadyAdded) return
+    onAdd(playlist.id, track)
   }
 
   return (
@@ -46,10 +46,12 @@ function AddToPlaylistDialog({ track, playlists, onAdd, onCreate, onClose, onNot
             <p className="playlist-dialog-label">Choose a playlist</p>
             <div className="playlist-choice-list">
               {playlists.map((playlist) => (
-                <button className="playlist-choice" type="button" key={playlist.id} onClick={() => addToExisting(playlist)}>
+                <button className="playlist-choice" type="button" key={playlist.id} onClick={() => addToExisting(playlist)} aria-label={`${playlist.name}${playlist.tracks.some((item) => item.id === track.id) ? ', song added' : ', add song'}`}>
                   <span className="playlist-choice-icon"><ListMusic size={18} /></span>
                   <span className="playlist-choice-copy"><strong>{playlist.name}</strong><small>{playlist.tracks.length} {playlist.tracks.length === 1 ? 'song' : 'songs'}</small></span>
-                  <Plus size={18} aria-hidden="true" />
+                  {playlist.tracks.some((item) => item.id === track.id)
+                    ? <Check className="playlist-choice-added" size={19} aria-label="Added" />
+                    : <Plus size={18} aria-hidden="true" />}
                 </button>
               ))}
             </div>

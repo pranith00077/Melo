@@ -254,6 +254,14 @@ export function MusicProvider({ children }) {
         setPlaylists(nextPlaylists)
         savePlaylists(nextPlaylists)
       },
+      removeFromAllPlaylists: (trackId) => {
+        const nextPlaylists = playlists.map((item) => ({
+          ...item,
+          tracks: item.tracks.filter((track) => track.id !== trackId),
+        }))
+        setPlaylists(nextPlaylists)
+        savePlaylists(nextPlaylists)
+      },
       toggleLike: (track) => {
         if (!track?.id) return
         const nextLikedSongs = likedSongs.some((song) => song.id === track.id)

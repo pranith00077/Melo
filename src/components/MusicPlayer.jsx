@@ -1,4 +1,4 @@
-import { ChevronDown, Heart, ListPlus, Pause, Play, Repeat, SkipBack, SkipForward } from 'lucide-react'
+import { Check, ChevronDown, Heart, ListPlus, Pause, Play, Repeat, SkipBack, SkipForward } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import AddToPlaylistDialog from './AddToPlaylistDialog.jsx'
 import useMusic from '../hooks/useMusic.js'
@@ -24,6 +24,7 @@ function MusicPlayer() {
     playlists,
     createPlaylist,
     addToPlaylist,
+    removeFromAllPlaylists,
     playbackError,
     setPlaybackError,
     repeatMode,
@@ -35,6 +36,7 @@ function MusicPlayer() {
   const audioRef = useRef(null)
   const [progress, setProgress] = useState({ trackId: null, currentTime: 0, duration: 0 })
   const [playlistDialogOpen, setPlaylistDialogOpen] = useState(false)
+  const [removePlaylistConfirmOpen, setRemovePlaylistConfirmOpen] = useState(false)
   const [playlistNotice, setPlaylistNotice] = useState('')
   const [expanded, setExpanded] = useState(false)
   const touchStart = useRef(null)
@@ -44,11 +46,22 @@ function MusicPlayer() {
   const nativePositionRef = useRef(0)
   const medianBridge = getMedianMediaBridge()
   const medianNativePlayerAvailable = Boolean(medianBridge && typeof medianBridge.playTrack === 'function' && typeof medianBridge.streamPlaylist === 'function')
+
+  useEffect(() => {
+    if (!removePlaylistConfirmOpen) return undefined
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') setRemovePlaylistConfirmOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [removePlaylistConfirmOpen])
   const streamUrl = currentTrack?.streamUrl
   const currentTime = progress.trackId === currentTrack?.id ? progress.currentTime : 0
   const mediaDuration = progress.trackId === currentTrack?.id ? progress.duration : 0
   const duration = mediaDuration || currentTrack?.duration || 0
   const liked = currentTrack && likedSongs.some((track) => track.id === currentTrack.id)
+  const addedToPlaylist = currentTrack && playlists.some((playlist) => playlist.tracks.some((track) => track.id === currentTrack.id))
+  const containingPlaylists = currentTrack ? playlists.filter((playlist) => playlist.tracks.some((track) => track.id === currentTrack.id)) : []
   const isAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
   const isMedianApp = typeof window !== 'undefined' && Boolean(window.median)
   const androidControlsUnavailable = isAndroid && (isMedianApp ? !medianNativePlayerAvailable : !window.isSecureContext || !navigator.mediaSession)
@@ -338,8 +351,15 @@ function MusicPlayer() {
         <button className={`like-button player-like${liked ? ' liked' : ''}`} onClick={() => currentTrack && toggleLike(currentTrack)} aria-label={liked ? 'Remove like' : 'Like track'} disabled={!currentTrack}>
           <Heart size={17} fill={liked ? 'currentColor' : 'none'} />
         </button>
-        <button className="like-button player-add" type="button" title="Add to playlist" onClick={() => { setPlaylistNotice(''); setPlaylistDialogOpen(true) }} aria-label="Add song to playlist" disabled={!currentTrack}>
-          <ListPlus size={19} />
+        <button className={`like-button player-add${addedToPlaylist ? ' added' : ''}`} type="button" title={addedToPlaylist ? 'Remove from playlist' : 'Add to playlist'} onClick={() => {
+          setPlaylistNotice('')
+          if (addedToPlaylist) {
+            setRemovePlaylistConfirmOpen(true)
+            return
+          }
+          setPlaylistDialogOpen(true)
+        }} aria-label={addedToPlaylist ? 'Remove song from playlists' : 'Add song to playlist'} disabled={!currentTrack}>
+          {addedToPlaylist ? <Check size={19} /> : <ListPlus size={19} />}
         </button>
       </div>
       <div className="player-center">
@@ -357,6 +377,17 @@ function MusicPlayer() {
       </div>
     </footer>}
     {playlistNotice && <div className="player-notice" role="status">{playlistNotice}</div>}
+    {removePlaylistConfirmOpen && currentTrack && <div className="playlist-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setRemovePlaylistConfirmOpen(false) }}>
+      <section className="playlist-confirm-dialog player-remove-playlist-dialog" role="alertdialog" aria-modal="true" aria-labelledby="remove-current-track-title" aria-describedby="remove-current-track-description">
+        <span className="playlist-confirm-icon"><Check size={21} /></span>
+        <h2 id="remove-current-track-title">Remove from playlist?</h2>
+        <p id="remove-current-track-description">Remove <strong>{currentTrack.title}</strong> from {containingPlaylists.length === 1 ? <strong>{containingPlaylists[0].name}</strong> : <><strong>all {containingPlaylists.length} playlists</strong> that contain it</>}?</p>
+        <div className="playlist-confirm-actions">
+          <button type="button" className="playlist-cancel-delete" onClick={() => setRemovePlaylistConfirmOpen(false)}>No</button>
+          <button type="button" className="playlist-confirm-delete" onClick={() => { removeFromAllPlaylists(currentTrack.id); setRemovePlaylistConfirmOpen(false) }}>Yes, remove</button>
+        </div>
+      </section>
+    </div>}
     {playlistDialogOpen && currentTrack && (
       <AddToPlaylistDialog
         track={currentTrack}

@@ -10,7 +10,7 @@ function Topbar() {
   function handleSearch(event) {
     event.preventDefault()
     const query = String(new FormData(event.currentTarget).get('query') ?? '').trim()
-    navigate(query ? `/search?q=${encodeURIComponent(query)}` : '/search')
+    navigate(query ? `/search?q=${encodeURIComponent(query)}` : '/search', { viewTransition: true })
   }
 
   return (
@@ -19,7 +19,7 @@ function Topbar() {
       <input
         name="query"
         defaultValue={searchQuery}
-        onFocus={() => { if (pathname !== '/search') navigate('/search') }}
+        onFocus={() => { if (pathname !== '/search') navigate('/search', { viewTransition: true }) }}
         placeholder="Search songs"
         aria-label="Search songs and artists"
       />

@@ -46,7 +46,7 @@ function Sidebar() {
       >
         <Menu size={20} aria-hidden="true" />
       </button>
-      <Link className="brand" to="/" aria-label="Melo home" onClick={() => setMenuOpen(false)}>
+      <Link className="brand" to="/" viewTransition aria-label="Melo home" onClick={() => setMenuOpen(false)}>
         <Music2 className="brand-mark" size={27} aria-hidden="true" />
         <span>Melo</span>
       </Link>
@@ -64,6 +64,7 @@ function Sidebar() {
                 key={to}
                 to={to}
                 end={end}
+                viewTransition
                 className={({ isActive }) =>
                   `nav-link${isActive ? ' active' : ''}`
                 }
@@ -77,6 +78,7 @@ function Sidebar() {
               <NavLink
                 key={to}
                 to={to}
+                viewTransition
                 className={({ isActive }) =>
                   `nav-link${isActive ? ' active' : ''}`
                 }

@@ -34,6 +34,7 @@ function MusicPlayer() {
   const [playlistNotice, setPlaylistNotice] = useState('')
   const [expanded, setExpanded] = useState(false)
   const touchStart = useRef(null)
+  const mediaActionsRef = useRef({})
   const streamUrl = currentTrack?.streamUrl
   const currentTime = progress.trackId === currentTrack?.id ? progress.currentTime : 0
   const mediaDuration = progress.trackId === currentTrack?.id ? progress.duration : 0
@@ -41,14 +42,68 @@ function MusicPlayer() {
   const liked = currentTrack && likedSongs.some((track) => track.id === currentTrack.id)
 
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !currentTrack) return
-    const artwork = currentTrack.artwork || currentTrack.imageUrl
-    navigator.mediaSession.metadata = new MediaMetadata({ title: currentTrack.title || 'Melo', artist: currentTrack.artist || '', album: currentTrack.album || '', artwork: artwork ? [{ src: artwork, sizes: '512x512', type: 'image/jpeg' }] : [] })
-    navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
-    const actions = { play: () => setIsPlaying(true), pause: () => setIsPlaying(false), nexttrack: () => playNext(1), previoustrack: () => { if (audioRef.current && audioRef.current.currentTime > 3) audioRef.current.currentTime = 0; else playNext(-1) } }
-    Object.entries(actions).forEach(([action, handler]) => { try { navigator.mediaSession.setActionHandler(action, handler) } catch { /* Unsupported action */ } })
-    return () => Object.keys(actions).forEach((action) => { try { navigator.mediaSession.setActionHandler(action, null) } catch { /* Unsupported action */ } })
-  }, [currentTrack, isPlaying, playNext, setIsPlaying])
+    mediaActionsRef.current = {
+      play: () => setIsPlaying(true),
+      pause: () => setIsPlaying(false),
+      nexttrack: () => playNext(1),
+      previoustrack: () => {
+        if (audioRef.current && audioRef.current.currentTime > 3) audioRef.current.currentTime = 0
+        else playNext(-1)
+      },
+      seekto: ({ seekTime }) => {
+        if (audioRef.current && Number.isFinite(seekTime)) audioRef.current.currentTime = seekTime
+      },
+    }
+  }, [playNext, setIsPlaying])
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return undefined
+    const mediaSession = navigator.mediaSession
+    const supportedActions = ['play', 'pause', 'nexttrack', 'previoustrack', 'seekto']
+    supportedActions.forEach((action) => {
+      try {
+        mediaSession.setActionHandler(action, (details) => mediaActionsRef.current[action]?.(details))
+      } catch {
+        // Some browsers expose Media Session but do not support every action.
+      }
+    })
+    return () => supportedActions.forEach((action) => {
+      try { mediaSession.setActionHandler(action, null) } catch { /* Unsupported action */ }
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return
+    const mediaSession = navigator.mediaSession
+    if (!currentTrack) {
+      mediaSession.metadata = null
+      mediaSession.playbackState = 'none'
+      return
+    }
+    const artwork = currentTrack.artwork || currentTrack.imageUrl || currentTrack.image
+    if ('MediaMetadata' in window) {
+      mediaSession.metadata = new MediaMetadata({
+        title: currentTrack.title || 'Melo',
+        artist: currentTrack.artist || 'Unknown artist',
+        album: currentTrack.album || 'Melo',
+        artwork: artwork ? [{ src: artwork, sizes: '512x512', type: 'image/jpeg' }] : [],
+      })
+    }
+    mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
+  }, [currentTrack, isPlaying])
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator) || !duration) return
+    try {
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: audioRef.current?.playbackRate || 1,
+        position: Math.min(currentTime, duration),
+      })
+    } catch {
+      // Position state is optional and can be unsupported by a browser.
+    }
+  }, [currentTime, duration, currentTrack])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -138,7 +193,8 @@ function MusicPlayer() {
         onTimeUpdate={(event) => updateProgress(event.currentTarget)}
         onLoadedMetadata={(event) => updateProgress(event.currentTarget)}
         onDurationChange={(event) => updateProgress(event.currentTarget)}
-        onPlay={() => setPlaybackError('')}
+        onPlay={() => { setPlaybackError(''); setIsPlaying(true) }}
+        onPause={() => { if (audioRef.current?.src) setIsPlaying(false) }}
         onEnded={handleEnded}
         onError={handleAudioError}
       />

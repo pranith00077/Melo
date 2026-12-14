@@ -25,7 +25,7 @@ function Home() {
           <span className="eyebrow"><Sparkles size={15} /> A LITTLE ROOM FOR MUSIC</span>
           <h1>Find your<br />next <em>feeling.</em></h1>
           <p>Discover songs for the long way home, the quiet mornings, and everything in between.</p>
-          <Link className="primary" to="/search">Explore music <ArrowUpRight size={18} /></Link>
+          <Link className="primary" to="/search" viewTransition>Explore music <ArrowUpRight size={18} /></Link>
           <a className="scroll-cue" href="#discover"><ArrowDown size={16} /> Take a moment</a>
         </div>
       </div>
@@ -37,7 +37,7 @@ function Home() {
         </div>
         <div className="sleeves">
           {listeningMoods.map((mood) => (
-            <Link className="scene" key={mood.name} to={`/search?q=${encodeURIComponent(mood.query)}`}>
+            <Link className="scene" key={mood.name} to={`/search?q=${encodeURIComponent(mood.query)}`} viewTransition>
               <img src={mood.image} alt="" loading="lazy" />
               <span>{mood.name}<ArrowUpRight aria-hidden="true" /></span>
               <small>{mood.description}</small>

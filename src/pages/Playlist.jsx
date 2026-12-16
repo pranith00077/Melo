@@ -1,7 +1,8 @@
-﻿import { ChevronRight, ListMusic, MoreVertical, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
+import { ChevronRight, Download, ListMusic, MoreVertical, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import TrackSection from '../components/TrackSection.jsx'
 import useMusic from '../hooks/useMusic.js'
+import { beginSpotifyImport, finishSpotifyImport } from '../services/spotifyImport.js'
 
 function Playlist() {
   const { playlists, createPlaylist, renamePlaylist, deletePlaylist, playTrack } = useMusic()
@@ -13,7 +14,40 @@ function Playlist() {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const overflowMenuRef = useRef(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [spotifyUrl, setSpotifyUrl] = useState('')
+  const [spotifyBusy, setSpotifyBusy] = useState(false)
+  const [spotifyNotice, setSpotifyNotice] = useState('')
   const selectedPlaylist = playlists.find((playlist) => playlist.id === selectedPlaylistId) || playlists[0]
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('code')) return
+    setSpotifyBusy(true)
+    finishSpotifyImport(window.location.search)
+      .then((result) => {
+        if (!result) return
+        if (!result.tracks.length) {
+          setSpotifyNotice('No songs matched Melo catalog.')
+          return
+        }
+        const playlist = createPlaylist(result.name, result.tracks)
+        setSelectedPlaylistId(playlist.id)
+        setSpotifyUrl('')
+        setSpotifyNotice(`Imported ${result.tracks.length} of ${result.total} songs${result.unmatched ? `; ${result.unmatched} could not be matched` : ''}.`)
+      })
+      .catch((error) => setSpotifyNotice(error.message || 'Spotify import failed.'))
+      .finally(() => setSpotifyBusy(false))
+  }, [])
+
+  async function handleSpotifyImport(event) {
+    event.preventDefault()
+    setSpotifyNotice('')
+    setSpotifyBusy(true)
+    try {
+      await beginSpotifyImport(spotifyUrl)
+    } catch (error) {
+      setSpotifyNotice(error.message || 'Spotify import could not start.')
+      setSpotifyBusy(false)
+    }
+  }
 
   useEffect(() => {
     if (!moreMenuOpen) return undefined
@@ -83,6 +117,13 @@ function Playlist() {
           </form>
         )}
       </div>
+
+      <form className="spotify-import-panel" onSubmit={handleSpotifyImport}>
+        <div className="spotify-import-copy"><strong>Import from Spotify</strong><span>Paste a playlist link to bring matching songs into Melo.</span></div>
+        <label><span className="sr-only">Spotify playlist link</span><input type="url" value={spotifyUrl} onChange={(event) => setSpotifyUrl(event.target.value)} placeholder="https://open.spotify.com/playlist/..." required /></label>
+        <button className="primary" type="submit" disabled={spotifyBusy || !spotifyUrl.trim()}><Download size={17} /> {spotifyBusy ? 'Importing...' : 'Import'}</button>
+        {spotifyNotice && <p className="spotify-import-notice" role="status">{spotifyNotice}</p>}
+      </form>
 
       {playlists.length === 0 ? (
         <div className="empty-state playlist-empty-state"><ListMusic size={24} /><p>Your first playlist is waiting.</p><span>Create one here, then use Add to playlist in the player to save songs.</span></div>

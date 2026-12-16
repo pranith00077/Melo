@@ -253,7 +253,7 @@ export function MusicProvider({ children }) {
         const playlist = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           name: playlistName,
-          tracks: initialTrack?.id ? [initialTrack] : [],
+          tracks: Array.isArray(initialTrack) ? initialTrack : initialTrack?.id ? [initialTrack] : [],
         }
         const nextPlaylists = [playlist, ...playlists]
         setPlaylists(nextPlaylists)

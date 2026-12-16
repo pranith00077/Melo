@@ -602,3 +602,12 @@
 @media (max-width:750px) {
   .playlist-hero { border-radius:22px; }
 }
+
+.spotify-import-panel { display:grid; width:min(100%,780px); grid-template-columns:minmax(180px,.8fr) minmax(220px,1fr) auto; align-items:center; gap:12px; margin:16px 0 30px; padding:16px; border:1px solid #dbdfed35; border-radius:14px; background:#ffffff08; }
+.spotify-import-copy { display:grid; gap:5px; }
+.spotify-import-copy strong { font-size:14px; }
+.spotify-import-copy span,.spotify-import-notice { color:var(--mist); font-size:12px; }
+.spotify-import-panel input { width:100%; min-height:44px; padding:0 13px; border:1px solid #dbdfed55; border-radius:24px; background:#0b102180; color:var(--snow); }
+.spotify-import-panel .primary { min-height:44px; }
+.spotify-import-notice { grid-column:1/-1; margin:0; }
+@media(max-width:650px) { .spotify-import-panel { grid-template-columns:minmax(0,1fr) auto; } .spotify-import-copy { grid-column:1/-1; } .spotify-import-panel label { min-width:0; } }
